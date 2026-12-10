@@ -42,24 +42,26 @@ FLASK_PORT = 7000
 # Controla se o disparo automatico pelo sensor do mouse esta ativo ao iniciar
 DEFAULT_CONTINUOUS = True
 
-# Parametros do sensor de movimento via mouse USB (/dev/input/mice)
-MOUSE_DEVICE = os.environ.get("MOUSE_DEVICE", "/dev/input/mice")
+# Dispositivo evdev do mouse USB (vazio = deteccao automatica em /dev/input/by-id/*-event-mouse)
+MOUSE_DEVICE = os.environ.get("MOUSE_DEVICE", "")
 DEFAULT_SENSITIVITY_PCT = 50
-MIN_MOTION_THRESHOLD = 10.0     # 100% de sensibilidade (movimento minimo)
-MAX_MOTION_THRESHOLD = 250.0    # 1% de sensibilidade (exige movimento amplo)
-MOTION_WINDOW_SEC = 0.30        # Janela de acumulacao de deslocamento
-STABILIZATION_DELAY_SEC = 0.80  # Pausa para o objeto estabilizar antes da foto
-TRIGGER_COOLDOWN_SEC = 4.0      # Intervalo minimo entre disparos consecutivos
+
+# Limiar de movimento fixo na sensibilidade maxima; potenciometro controla o tempo de captura
+FIXED_MOTION_THRESHOLD = 1.0
+MIN_STABILIZATION_DELAY_SEC = 0.10  # 100% no potenciometro (captura mais rapida)
+MAX_STABILIZATION_DELAY_SEC = 1.00  # 1% no potenciometro (captura mais lenta)
+MOTION_WINDOW_SEC = 0.30            # Janela de acumulacao de deslocamento
+TRIGGER_COOLDOWN_SEC = 1.50         # Intervalo minimo apos o fim da inferencia
 
 LOG_CSV_PATH = os.environ.get("LOG_CSV_PATH", "data/recycling_log.csv")
 
 SYSTEM_PROMPT = (
-    "Smart recycling inspector. Identify the main waste item in front of the camera "
-    "and classify it into one category: plastic, paper, glass, metal, organic, or reject. "
-    "Paper or packaging that is visibly dirty, greasy, or food-stained must be reject. "
-    "Reply ONLY JSON: "
-    '{"item":"max 4 words","category":"plastic|paper|glass|metal|organic|reject",'
-    '"recyclable":true|false,"reason":"max 8 words"}.'
+    "You are a recycling inspector. Ignore human hands, fingers, or background. "
+    "Identify only the main waste object and classify it into one category: "
+    "plastic, paper, glass, metal, organic, reject, or none (if no waste is visible). "
+    "Dirty or greasy paper/packaging is always reject. "
+    "Reply ONLY with valid JSON. Example: "
+    '{"item":"soda can","category":"metal","recyclable":true,"reason":"clean aluminum can"}.'
 )
 
 CATEGORY_TO_CODE = {

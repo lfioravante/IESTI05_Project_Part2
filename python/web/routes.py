@@ -20,10 +20,11 @@ def build_blueprint(camera, classifier, state) -> Blueprint:
                 "camera_resolution": f"{CAM_WIDTH}x{CAM_HEIGHT}",
                 "vlm_size": VLM_IMG_SIZE,
                 "continuous_enabled": status.get("continuous_enabled", False),
-                "mouse_device": MOUSE_DEVICE,
+                "mouse_device": MOUSE_DEVICE or "auto",
                 "mouse_connected": status.get("mouse_connected", False),
                 "sensitivity_pct": status.get("sensitivity_pct", 50),
-                "motion_threshold": status.get("motion_threshold", 0.0),
+                "motion_threshold": status.get("motion_threshold", 1.0),
+                "stabilization_delay_sec": status.get("stabilization_delay_sec", 0.55),
             }
         )
 

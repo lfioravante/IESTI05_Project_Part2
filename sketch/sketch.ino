@@ -8,18 +8,34 @@
 ArduinoLEDMatrix matrix;
 
 const int POT_PIN = A0;
-const int ADC_MAX_14BIT = 16383;
+
+// Configuracao B: 3.3V -> Potenciometro 5k -> A0 -> Resistor 10k -> GND
+// Faixa teorica no ADC de 14 bits: 2.20 V (10922) a 3.30 V (16383)
+const int ADC_MIN = 10922;
+const int ADC_MAX = 16383;
+
+// Parametros de filtragem e debouncing do potenciometro
+const unsigned long POT_SAMPLE_INTERVAL_MS = 40;
+const unsigned long POT_DEBOUNCE_MS = 200;
+const float POT_EMA_ALPHA = 0.15f;
+const int POT_HYSTERESIS_PCT = 4;
 
 const unsigned long SYNC_PERIOD_MS = 1000;
 const unsigned long BLINK_INTERVAL_MS = 500;
 const unsigned long SENSITIVITY_OVERLAY_MS = 1200;
 
+unsigned long lastPotSample = 0;
+unsigned long potChangeSince = 0;
 unsigned long lastSync = 0;
 unsigned long lastBlink = 0;
 unsigned long sensitivityOverlayUntil = 0;
 
+float filteredAdc = static_cast<float>(ADC_MIN);
+int stableSensitivityPct = 50;
+int pendingSensitivityPct = 50;
+bool potChangePending = false;
+
 float currentState = 0.0f;
-int lastSensitivityPct = -1;
 bool blinkState = true;
 
 uint8_t FRAME_OFF[104] = {
@@ -141,13 +157,19 @@ uint8_t FRAME_ERROR[104] = {
   0,0,0,0,0,0,255,255,0,0,0,0,0,
 };
 
-int readSensitivityPercent() {
+float readRawAdcAverage() {
+  // Descarta a primeira leitura para estabilizar o multiplexador do ADC
+  (void)analogRead(POT_PIN);
   long sum = 0;
   for (int i = 0; i < 16; i++) {
     sum += analogRead(POT_PIN);
   }
-  int adcValue = static_cast<int>(sum / 16);
-  return constrain(map(adcValue, 0, ADC_MAX_14BIT, 1, 100), 1, 100);
+  return static_cast<float>(sum) / 16.0f;
+}
+
+int adcToPercent(float adcValue) {
+  int clamped = constrain(static_cast<int>(adcValue + 0.5f), ADC_MIN, ADC_MAX);
+  return constrain(map(clamped, ADC_MIN, ADC_MAX, 1, 100), 1, 100);
 }
 
 void showSensitivityBar(int sensitivityPct) {
@@ -188,19 +210,41 @@ void setup() {
   matrix.setGrayscaleBits(8);
 
   Bridge.begin();
-  lastSensitivityPct = readSensitivityPercent();
+
+  filteredAdc = readRawAdcAverage();
+  stableSensitivityPct = adcToPercent(filteredAdc);
+  pendingSensitivityPct = stableSensitivityPct;
   showStateFrame(currentState);
 }
 
 void loop() {
   unsigned long now = millis();
 
-  int currentSens = readSensitivityPercent();
-  if (abs(currentSens - lastSensitivityPct) >= 2) {
-    lastSensitivityPct = currentSens;
-    sensitivityOverlayUntil = now + SENSITIVITY_OVERLAY_MS;
-    showSensitivityBar(currentSens);
-    lastSync = 0;
+  // Amostragem periodica com filtro EMA + histerese + debouncing temporal
+  if (now - lastPotSample >= POT_SAMPLE_INTERVAL_MS) {
+    lastPotSample = now;
+    float rawAdc = readRawAdcAverage();
+    filteredAdc = (POT_EMA_ALPHA * rawAdc) + ((1.0f - POT_EMA_ALPHA) * filteredAdc);
+    int candidatePct = adcToPercent(filteredAdc);
+
+    if (abs(candidatePct - stableSensitivityPct) >= POT_HYSTERESIS_PCT) {
+      if (!potChangePending) {
+        potChangePending = true;
+        potChangeSince = now;
+        pendingSensitivityPct = candidatePct;
+      } else {
+        pendingSensitivityPct = candidatePct;
+        if (now - potChangeSince >= POT_DEBOUNCE_MS) {
+          stableSensitivityPct = pendingSensitivityPct;
+          potChangePending = false;
+          sensitivityOverlayUntil = now + SENSITIVITY_OVERLAY_MS;
+          showSensitivityBar(stableSensitivityPct);
+          lastSync = 0;
+        }
+      }
+    } else {
+      potChangePending = false;
+    }
   }
 
   bool showingOverlay = (sensitivityOverlayUntil > 0 && now < sensitivityOverlayUntil);
@@ -221,7 +265,7 @@ void loop() {
     lastSync = now;
 
     float nextState = currentState;
-    RpcCall rpc = Bridge.call("sync_state", static_cast<float>(currentSens), 0.0f);
+    RpcCall rpc = Bridge.call("sync_state", static_cast<float>(stableSensitivityPct), 0.0f);
     if (rpc.result(nextState) && nextState != currentState) {
       currentState = nextState;
       blinkState = true;

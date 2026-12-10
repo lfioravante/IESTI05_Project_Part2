@@ -142,11 +142,11 @@ function renderStatus(data) {
 
   const sensPct =
     typeof data.sensitivity_pct === "number" ? data.sensitivity_pct : 50;
-  const threshold =
-    typeof data.motion_threshold === "number"
-      ? data.motion_threshold.toFixed(1)
+  const delaySec =
+    typeof data.stabilization_delay_sec === "number"
+      ? data.stabilization_delay_sec.toFixed(2)
       : "--";
-  setText("sensitivityVal", `${sensPct}% (limiar: ${threshold})`);
+  setText("sensitivityVal", `${sensPct}% (captura: ${delaySec}s)`);
 
   const sensBar = document.getElementById("sensitivityBar");
   if (sensBar) {

@@ -9,7 +9,7 @@ if str(BASE_DIR) not in sys.path:
 from bridge_service import register_bridge
 from camera import CameraService
 from classifier import VisionClassifier
-from config import FLASK_HOST, FLASK_PORT, LLM_URL, MOUSE_DEVICE
+from config import FLASK_HOST, FLASK_PORT, LLM_URL
 from mouse_sensor import MouseMotionSensor
 from state import AppState
 from web import create_app
@@ -17,7 +17,7 @@ from web import create_app
 
 def main() -> None:
     print(
-        f"[Init] Classificador de Reciclagem iniciado -> LLM={LLM_URL} | Mouse={MOUSE_DEVICE}",
+        f"[Init] Classificador de Reciclagem iniciado -> LLM={LLM_URL}",
         flush=True,
     )
 

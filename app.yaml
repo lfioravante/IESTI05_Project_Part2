@@ -3,5 +3,6 @@ description: Dual-brain multimodal waste classifier with optical mouse trigger, 
 icon: "♻️"
 ports:
   - 7000
-bricks: []
+bricks:
+  - mouse_sensor: {}
 
